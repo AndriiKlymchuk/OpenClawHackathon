@@ -1,0 +1,10 @@
+[Unit]
+Description=OpenClaw live triage sync
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory={{WORKING_DIRECTORY}}
+{{ENV_BLOCK}}
+ExecStart={{PYTHON_BIN}} {{SYNC_SCRIPT}} once

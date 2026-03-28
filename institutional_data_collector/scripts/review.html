@@ -1,0 +1,1049 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OpenClaw — Data Review</title>
+  <style>
+    :root {
+      --bg:           #0d1117;
+      --surface:      #161b22;
+      --surface2:     #21262d;
+      --border:       #30363d;
+      --text:         #c9d1d9;
+      --text-dim:     #8b949e;
+      --text-bright:  #f0f6fc;
+      --blue:         #58a6ff;
+      --green:        #3fb950;
+      --red:          #f85149;
+      --orange:       #d29922;
+      --purple:       #bc8cff;
+      --teal:         #56d4dd;
+
+      --c-rejected:     #f85149;
+      --c-stripped:     #d29922;
+      --c-preserved:    #3fb950;
+      --c-no_discussion:#58a6ff;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, sans-serif;
+      font-size: 14px;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── Header ── */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+      min-height: 48px;
+    }
+
+    header h1 {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-bright);
+      white-space: nowrap;
+    }
+
+    .server-badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 10px;
+      background: var(--surface2);
+      color: var(--text-dim);
+      white-space: nowrap;
+    }
+    .server-badge.ready   { color: var(--green); }
+    .server-badge.loading { color: var(--orange); }
+    .server-badge.error   { color: var(--red); }
+
+    /* Stats chips in header */
+    .stats-bar {
+      display: flex;
+      gap: 6px;
+      flex: 1;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+    }
+
+    .stat-chip {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      background: transparent;
+      color: var(--text-dim);
+      transition: background 0.12s, border-color 0.12s;
+      white-space: nowrap;
+    }
+    .stat-chip:hover  { background: var(--surface2); }
+    .stat-chip.active { background: var(--surface2); border-color: var(--border); }
+
+    .stat-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+
+    .stat-chip .stat-n {
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ── Main layout ── */
+    .main { display: flex; flex: 1; overflow: hidden; }
+
+    /* ── Left panel ── */
+    .left-panel {
+      width: 400px;
+      flex-shrink: 0;
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .toolbar {
+      padding: 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .toolbar-row { display: flex; gap: 6px; }
+
+    input[type=text], select {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      padding: 6px 10px;
+      font-size: 13px;
+      transition: border-color 0.15s;
+    }
+    input[type=text] { flex: 1; }
+    input[type=text]::placeholder { color: var(--text-dim); }
+    input[type=text]:focus,
+    select:focus { outline: none; border-color: var(--blue); }
+    select { cursor: pointer; }
+
+    .filter-row { display: flex; gap: 5px; flex-wrap: wrap; }
+
+    .filter-btn {
+      padding: 3px 10px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-dim);
+      font-size: 12px;
+      cursor: pointer;
+      transition: background 0.12s, color 0.12s, border-color 0.12s;
+    }
+    .filter-btn:hover { background: var(--surface2); color: var(--text); }
+    .filter-btn.active {
+      background: var(--surface2);
+      color: var(--text-bright);
+      border-color: var(--text-dim);
+    }
+    .filter-btn.active[data-s="rejected"]     { color: var(--c-rejected);     border-color: var(--c-rejected); }
+    .filter-btn.active[data-s="stripped"]     { color: var(--c-stripped);     border-color: var(--c-stripped); }
+    .filter-btn.active[data-s="preserved"]    { color: var(--c-preserved);    border-color: var(--c-preserved); }
+    .filter-btn.active[data-s="no_discussion"]{ color: var(--c-no_discussion);border-color: var(--c-no_discussion); }
+
+    /* ── Item list ── */
+    .item-list {
+      flex: 1;
+      overflow-y: auto;
+      scroll-behavior: smooth;
+    }
+    .item-list::-webkit-scrollbar { width: 5px; }
+    .item-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    .list-msg {
+      padding: 32px 16px;
+      text-align: center;
+      color: var(--text-dim);
+      font-size: 13px;
+    }
+
+    .item-row {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      border-left: 2px solid transparent;
+      transition: background 0.1s;
+    }
+    .item-row:hover    { background: var(--surface); }
+    .item-row.selected { background: var(--surface2); border-left-color: var(--blue); }
+
+    .row-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .item-num {
+      font-family: monospace;
+      font-size: 12px;
+      color: var(--text-dim);
+      flex-shrink: 0;
+    }
+
+    .type-badge {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 3px;
+      font-weight: 700;
+      text-transform: uppercase;
+      flex-shrink: 0;
+    }
+    .type-badge.issue          { background: #1a3a5c; color: #58a6ff; }
+    .type-badge.pr             { background: #1b3a2a; color: #3fb950; }
+    .type-badge.pr.merged      { background: #3a1f5c; color: #bc8cff; }
+
+    .status-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      margin-left: auto;
+      flex-shrink: 0;
+    }
+
+    .item-title {
+      font-size: 13px;
+      color: var(--text-bright);
+      line-height: 1.4;
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+    }
+
+    .row-meta {
+      display: flex;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--text-dim);
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .strip-tag { color: var(--c-stripped); font-weight: 600; }
+
+    /* ── Pagination ── */
+    .pager {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .pager button {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      color: var(--text);
+      padding: 4px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .pager button:hover    { background: var(--border); }
+    .pager button:disabled { opacity: 0.35; cursor: not-allowed; }
+    .pager-info { flex: 1; text-align: center; font-size: 12px; color: var(--text-dim); }
+
+    /* ── Right panel ── */
+    .right-panel { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+    .detail-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 24px;
+    }
+    .detail-scroll::-webkit-scrollbar { width: 5px; }
+    .detail-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    /* empty / loading states */
+    .center-state {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      color: var(--text-dim);
+    }
+    .center-state .icon { font-size: 40px; }
+    .center-state .title { font-size: 15px; color: var(--text); }
+    .center-state .sub   { font-size: 13px; }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner {
+      width: 18px; height: 18px;
+      border: 2px solid var(--border);
+      border-top-color: var(--blue);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+
+    /* ── Detail view ── */
+    .detail-head {
+      margin-bottom: 16px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .detail-title-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .detail-title {
+      flex: 1;
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--text-bright);
+      line-height: 1.4;
+      word-break: break-word;
+    }
+
+    .status-pill {
+      flex-shrink: 0;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      border: 1px solid;
+    }
+    .status-pill.rejected      { color: var(--c-rejected);      border-color: rgba(248,81,73,.4);    background: rgba(248,81,73,.1); }
+    .status-pill.stripped      { color: var(--c-stripped);      border-color: rgba(210,153,34,.4);   background: rgba(210,153,34,.1); }
+    .status-pill.preserved     { color: var(--c-preserved);     border-color: rgba(63,185,80,.4);    background: rgba(63,185,80,.1); }
+    .status-pill.no_discussion { color: var(--c-no_discussion); border-color: rgba(88,166,255,.4);   background: rgba(88,166,255,.1); }
+
+    .detail-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 13px;
+      color: var(--text-dim);
+      align-items: center;
+    }
+    .detail-meta a { color: var(--blue); text-decoration: none; }
+    .detail-meta a:hover { text-decoration: underline; }
+
+    .label-chip {
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+    }
+
+    /* Callout boxes */
+    .callout {
+      border-radius: 8px;
+      padding: 13px 16px;
+      margin-bottom: 16px;
+      border: 1px solid;
+    }
+    .callout h4 { font-size: 13px; margin-bottom: 4px; }
+    .callout p  { font-size: 13px; color: var(--text); line-height: 1.5; }
+
+    .callout.rejected {
+      background: rgba(248,81,73,.07);
+      border-color: rgba(248,81,73,.35);
+    }
+    .callout.rejected h4 { color: var(--c-rejected); }
+
+    .callout.no_discussion {
+      background: rgba(88,166,255,.07);
+      border-color: rgba(88,166,255,.35);
+    }
+    .callout.no_discussion h4 { color: var(--c-no_discussion); }
+
+    /* Summary stats box */
+    .summary-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+      margin-bottom: 18px;
+    }
+    .summary-box h3 {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-dim);
+      margin-bottom: 12px;
+    }
+    .summary-stats { display: flex; gap: 24px; flex-wrap: wrap; }
+    .summary-stat .val {
+      font-size: 24px;
+      font-weight: 700;
+      font-family: monospace;
+      line-height: 1;
+    }
+    .summary-stat .lbl {
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-top: 3px;
+    }
+
+    /* Section */
+    .section { margin-bottom: 22px; }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-dim);
+    }
+
+    .count-tag {
+      padding: 1px 7px;
+      border-radius: 10px;
+      background: var(--surface2);
+      color: var(--text-dim);
+      font-size: 11px;
+      font-weight: normal;
+      text-transform: none;
+      letter-spacing: 0;
+    }
+    .count-tag.stripped { color: var(--c-stripped); }
+    .count-tag.kept     { color: var(--c-preserved); }
+
+    /* Body panel */
+    .body-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+    .body-card-head {
+      padding: 7px 12px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--text-dim);
+      border-bottom: 1px solid var(--border);
+      background: var(--surface2);
+    }
+    .body-card-head.original { color: var(--c-rejected); }
+    .body-card-head.filtered { color: var(--c-preserved); }
+    .body-card-head.prepared { color: var(--teal); }
+
+    .body-card pre {
+      padding: 12px;
+      font-family: inherit;
+      font-size: 13px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 300px;
+      overflow-y: auto;
+      color: var(--text);
+    }
+    .body-card pre::-webkit-scrollbar { width: 4px; }
+    .body-card pre::-webkit-scrollbar-thumb { background: var(--border); }
+
+    .body-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    /* Comment / review cards */
+    .comment-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 8px;
+      overflow: hidden;
+    }
+    .comment-card.kept     { border-color: rgba(63,185,80,.45); }
+    .comment-card.stripped { border-color: rgba(248,81,73,.45); opacity: 0.8; }
+
+    .comment-head {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .comment-card.kept     .comment-head { background: rgba(63,185,80,.05); }
+    .comment-card.stripped .comment-head { background: rgba(248,81,73,.05); }
+
+    .c-author  { font-weight: 600; font-size: 13px; color: var(--text-bright); }
+    .c-assoc   { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: var(--surface2); color: var(--text-dim); }
+    .c-date    { font-size: 11px; color: var(--text-dim); }
+
+    .verdict {
+      margin-left: auto;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      flex-shrink: 0;
+    }
+    .verdict.kept     { background: rgba(63,185,80,.15);  color: var(--green); }
+    .verdict.stripped { background: rgba(248,81,73,.15);  color: var(--red); }
+
+    .comment-body {
+      padding: 10px 12px;
+      font-size: 13px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 220px;
+      overflow-y: auto;
+      color: var(--text);
+    }
+    .comment-body::-webkit-scrollbar { width: 4px; }
+    .comment-body::-webkit-scrollbar-thumb { background: var(--border); }
+
+    .review-state {
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .rs-APPROVED           { background: rgba(63,185,80,.15);  color: var(--green); }
+    .rs-CHANGES_REQUESTED  { background: rgba(248,81,73,.15);  color: var(--red); }
+    .rs-COMMENTED          { background: var(--surface2); color: var(--text-dim); }
+    .rs-DISMISSED          { background: var(--surface2); color: var(--text-dim); }
+
+    .no-data {
+      font-size: 13px;
+      color: var(--text-dim);
+      font-style: italic;
+      padding: 12px 0;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>OpenClaw — Data Review</h1>
+  <span id="serverBadge" class="server-badge loading">Building index…</span>
+  <div class="stats-bar" id="statsBar"></div>
+</header>
+
+<div class="main">
+
+  <!-- ── Left panel ── -->
+  <div class="left-panel">
+    <div class="toolbar">
+      <div class="toolbar-row">
+        <input type="text" id="searchInput" placeholder="Search title, #number, author…">
+        <select id="typeSelect">
+          <option value="all">All types</option>
+          <option value="issue">Issues</option>
+          <option value="pr">PRs</option>
+        </select>
+        <select id="sortSelect">
+          <option value="number_desc">Newest</option>
+          <option value="number_asc">Oldest</option>
+          <option value="stripped_desc">Most stripped</option>
+        </select>
+      </div>
+      <div class="filter-row" id="filterRow">
+        <button class="filter-btn active" data-s="all">All</button>
+        <button class="filter-btn" data-s="rejected"     style="color:var(--c-rejected)">Rejected</button>
+        <button class="filter-btn" data-s="stripped"     style="color:var(--c-stripped)">Stripped</button>
+        <button class="filter-btn" data-s="preserved"    style="color:var(--c-preserved)">Preserved</button>
+        <button class="filter-btn" data-s="no_discussion"style="color:var(--c-no_discussion)">No Discussion</button>
+      </div>
+    </div>
+
+    <div class="item-list" id="itemList">
+      <div class="list-msg">
+        <div style="display:flex;align-items:center;justify-content:center;gap:10px">
+          <div class="spinner"></div>
+          <span id="loadingMsg">Building index — this takes ~60 s for the full dataset…</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="pager" id="pager" style="display:none">
+      <button id="btnPrev" onclick="changePage(-1)">← Prev</button>
+      <span class="pager-info" id="pagerInfo"></span>
+      <button id="btnNext" onclick="changePage(1)">Next →</button>
+    </div>
+  </div>
+
+  <!-- ── Right panel ── -->
+  <div class="right-panel">
+    <div class="detail-scroll" id="detailPanel">
+      <div class="center-state">
+        <div class="icon">🔍</div>
+        <div class="title">Select an item to inspect</div>
+        <div class="sub">Click any row to see filtered source and prepared embedding text</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ── Constants ── */
+const STATUS_COLOR = {
+  rejected:     'var(--c-rejected)',
+  stripped:     'var(--c-stripped)',
+  preserved:    'var(--c-preserved)',
+  no_discussion:'var(--c-no_discussion)',
+};
+const STATUS_LABEL = {
+  rejected:'Rejected', stripped:'Stripped',
+  preserved:'Preserved', no_discussion:'No Discussion',
+};
+
+/* ── App state ── */
+const S = {
+  filter:'all', type:'all', search:'', sort:'number_desc',
+  page:1, perPage:50, totalPages:1, total:0,
+  ready:false, stats:null,
+  selectedKey: null,   // "type/number"
+};
+
+let searchTimer = null;
+
+/* ── API ── */
+async function api(path) {
+  const r = await fetch(path);
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
+/* ── Boot ── */
+async function init() { pollStatus(); }
+
+async function pollStatus() {
+  try {
+    const s = await api('/api/status');
+    const badge = document.getElementById('serverBadge');
+    if (s.ready) {
+      badge.textContent = 'Ready';
+      badge.className = 'server-badge ready';
+      S.ready = true;
+      await loadStats();
+      await loadItems();
+    } else {
+      badge.textContent = s.message || 'Building index…';
+      document.getElementById('loadingMsg').textContent = s.message || 'Building index…';
+      setTimeout(pollStatus, 2000);
+    }
+  } catch(e) {
+    document.getElementById('loadingMsg').textContent = 'Waiting for server…';
+    setTimeout(pollStatus, 3000);
+  }
+}
+
+/* ── Stats bar ── */
+async function loadStats() {
+  S.stats = await api('/api/stats');
+  renderStats();
+}
+
+function renderStats() {
+  const st = S.stats;
+  if (!st) return;
+  const chips = [
+    { s:'all',          label:'Total',         n: st.total,                          color:'var(--text-dim)' },
+    { s:'rejected',     label:'Rejected',      n: st.by_status.rejected,             color:'var(--c-rejected)' },
+    { s:'stripped',     label:'Stripped',      n: st.by_status.stripped,             color:'var(--c-stripped)' },
+    { s:'preserved',    label:'Preserved',     n: st.by_status.preserved,            color:'var(--c-preserved)' },
+    { s:'no_discussion',label:'No Discussion', n: st.by_status.no_discussion,        color:'var(--c-no_discussion)' },
+    { s:null,           label:'Prepared',      n: st.prepared_total || 0,            color:'var(--teal)' },
+  ];
+  document.getElementById('statsBar').innerHTML = chips.map(c => `
+    <div class="stat-chip ${c.s && S.filter === c.s ? 'active' : ''}" ${c.s ? `onclick="setFilter('${c.s}')"` : ''}>
+      <div class="stat-dot" style="background:${c.color}"></div>
+      <span class="stat-n" style="color:${c.color}">${c.n.toLocaleString()}</span>
+      <span>${c.label}</span>
+    </div>`).join('');
+}
+
+/* ── Item list ── */
+async function loadItems() {
+  const p = new URLSearchParams({
+    filter: S.filter, type: S.type, search: S.search,
+    sort: S.sort, page: S.page, per_page: S.perPage,
+  });
+  const list = document.getElementById('itemList');
+  try {
+    const data = await api(`/api/items?${p}`);
+    S.total = data.total;
+    S.totalPages = data.pages;
+    renderList(data.items);
+    renderPager(data.page, data.pages, data.total);
+  } catch(e) {
+    list.innerHTML = `<div class="list-msg" style="color:var(--red)">Error: ${esc(e.message)}</div>`;
+  }
+}
+
+function renderList(items) {
+  const list = document.getElementById('itemList');
+  if (!items.length) {
+    list.innerHTML = '<div class="list-msg">No items match.</div>';
+    document.getElementById('pager').style.display = 'none';
+    return;
+  }
+  list.innerHTML = items.map(item => {
+    const isMerged = item.type === 'pr' && item.merged;
+    const date = item.created_at ? new Date(item.created_at).toLocaleDateString() : '';
+    const total = item.original_comments + item.original_reviews;
+    const key = `${item.type}/${item.number}`;
+    const sel = S.selectedKey === key ? 'selected' : '';
+    const strip = item.stripped_count > 0
+      ? `<span class="strip-tag">−${item.stripped_count} stripped</span>` : '';
+    return `<div class="item-row ${sel}"
+        data-key="${key}"
+        onclick="selectItem('${item.type}',${item.number},this)">
+      <div class="row-top">
+        <span class="item-num">#${item.number}</span>
+        <span class="type-badge ${item.type}${isMerged?' merged':''}">${isMerged?'merged':item.type}</span>
+        <div class="status-dot" style="background:${STATUS_COLOR[item.status]}" title="${STATUS_LABEL[item.status]}"></div>
+      </div>
+      <div class="item-title">${esc(item.title||'(no title)')}</div>
+      <div class="row-meta">
+        <span>${date}</span>
+        <span>@${esc(item.author||'')}</span>
+        <span>${total} comment${total!==1?'s':''}</span>
+        ${strip}
+        <span style="color:${STATUS_COLOR[item.status]};font-size:11px;margin-left:auto">${STATUS_LABEL[item.status]}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderPager(page, pages, total) {
+  const el = document.getElementById('pager');
+  if (pages <= 1) { el.style.display='none'; return; }
+  el.style.display='flex';
+  document.getElementById('btnPrev').disabled = page <= 1;
+  document.getElementById('btnNext').disabled = page >= pages;
+  document.getElementById('pagerInfo').textContent =
+    `Page ${page} of ${pages} · ${total.toLocaleString()} items`;
+}
+
+function changePage(d) {
+  S.page = Math.max(1, Math.min(S.totalPages, S.page + d));
+  loadItems();
+  document.getElementById('itemList').scrollTop = 0;
+}
+
+/* ── Filters / controls ── */
+function setFilter(s) {
+  S.filter = s; S.page = 1;
+  document.querySelectorAll('.filter-btn').forEach(b =>
+    b.classList.toggle('active', b.dataset.s === s));
+  renderStats();
+  loadItems();
+}
+
+document.getElementById('filterRow').addEventListener('click', e => {
+  const b = e.target.closest('[data-s]');
+  if (b) setFilter(b.dataset.s);
+});
+document.getElementById('typeSelect').addEventListener('change', e => {
+  S.type = e.target.value; S.page = 1; loadItems();
+});
+document.getElementById('sortSelect').addEventListener('change', e => {
+  S.sort = e.target.value; S.page = 1; loadItems();
+});
+document.getElementById('searchInput').addEventListener('input', e => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    S.search = e.target.value; S.page = 1; loadItems();
+  }, 320);
+});
+
+/* ── Detail view ── */
+async function selectItem(type, number, el) {
+  const key = `${type}/${number}`;
+  S.selectedKey = key;
+  document.querySelectorAll('.item-row').forEach(r =>
+    r.classList.toggle('selected', r.dataset.key === key));
+
+  const panel = document.getElementById('detailPanel');
+  panel.innerHTML = `<div class="center-state"><div class="spinner"></div><span>Loading…</span></div>`;
+
+  try {
+    const data = await api(`/api/item/${type}/${number}`);
+    renderDetail(data);
+  } catch(e) {
+    panel.innerHTML = `<div class="center-state" style="color:var(--red)">Error: ${esc(e.message)}</div>`;
+  }
+}
+
+function renderDetail({ info, scraped, filtered, prepared, comment_diff, review_diff }) {
+  const panel = document.getElementById('detailPanel');
+  const isMerged = info.type === 'pr' && info.merged;
+  const created = info.created_at ? new Date(info.created_at).toLocaleString() : '';
+  const closed  = info.closed_at  ? new Date(info.closed_at).toLocaleString()  : '';
+
+  /* labels */
+  const labels = (info.labels||[]).map(l =>
+    `<span class="label-chip">${esc(l)}</span>`).join('');
+
+  /* ── callout ── */
+  let callout = '';
+  if (info.status === 'rejected') {
+    callout = `<div class="callout rejected">
+      <h4>Item Rejected</h4>
+      <p>Dropped entirely from the filtered dataset. The item had no meaningful
+      content after comment filtering — e.g. empty/garbage title, GitHub template
+      placeholder, or all comments turned out to be noise.</p>
+    </div>`;
+  } else if (info.status === 'no_discussion') {
+    const note = info.stripped_count > 0
+      ? ` <strong>${info.stripped_count} noise comment${info.stripped_count>1?'s':''} were stripped.</strong>`
+      : ' No comments were stripped.';
+    callout = `<div class="callout no_discussion">
+      <h4>No Discussion — Direct Embedding</h4>
+      <p>After filtering, no substantive comments survive.
+      This item will be embedded directly (title + body only), skipping LLM compaction.${note}</p>
+    </div>`;
+  }
+
+  /* ── summary stats ── */
+  const origTotal = info.original_comments + info.original_reviews;
+  const filtTotal = info.filtered_comments + info.filtered_reviews;
+  const nextStep  = info.status === 'rejected'     ? '—'
+                  : info.status === 'no_discussion' ? 'Direct embed'
+                  : 'LLM compact';
+  const nextColor = info.status === 'rejected'     ? 'var(--text-dim)'
+                  : info.status === 'no_discussion' ? 'var(--c-no_discussion)'
+                  : 'var(--c-preserved)';
+
+  const summaryBox = info.status !== 'rejected' ? `
+    <div class="summary-box">
+      <h3>Filter Summary</h3>
+      <div class="summary-stats">
+        <div class="summary-stat">
+          <div class="val">${origTotal}</div>
+          <div class="lbl">Original comments</div>
+        </div>
+        <div class="summary-stat">
+          <div class="val" style="color:var(--c-preserved)">${filtTotal}</div>
+          <div class="lbl">After filtering</div>
+        </div>
+        <div class="summary-stat">
+          <div class="val" style="color:${info.stripped_count>0?'var(--c-stripped)':'var(--text-dim)'}">${info.stripped_count}</div>
+          <div class="lbl">Stripped</div>
+        </div>
+        <div class="summary-stat">
+          <div class="val" style="color:${nextColor};font-size:16px">${nextStep}</div>
+          <div class="lbl">Next step</div>
+        </div>
+      </div>
+    </div>` : '';
+
+  let preparedSection = '';
+  if (prepared) {
+    const embeddingText = (prepared.embedding_text || '').trim();
+    preparedSection = `
+      <div class="section">
+        <div class="section-head">Prepared Embedding Record <span class="count-tag" style="color:var(--teal)">ready</span></div>
+        <div class="body-card">
+          <div class="body-card-head prepared">Embedding Text</div>
+          <pre>${esc(embeddingText || '(empty)')}</pre>
+        </div>
+        <div class="body-card">
+          <div class="body-card-head prepared">Prepared Metadata</div>
+          <pre>${esc(JSON.stringify({
+            source_bucket: prepared.source_bucket,
+            comment_count: prepared.comment_count,
+            review_count: prepared.review_count,
+            has_maintainer_comment: prepared.has_maintainer_comment,
+            referenced_numbers: prepared.referenced_numbers,
+            preparation_version: prepared.preparation_version,
+          }, null, 2))}</pre>
+        </div>
+      </div>`;
+  } else {
+    preparedSection = `
+      <div class="section">
+        <div class="section-head">Prepared Embedding Record</div>
+        <div class="no-data">No prepared record exists yet for this entry.</div>
+      </div>`;
+  }
+
+  /* ── body comparison ── */
+  const origBody = (scraped.body||'').trim();
+  const filtBody = filtered ? (filtered.body||'').trim() : null;
+  const bodyChanged = filtBody !== null && filtBody !== origBody;
+
+  let bodySection = '';
+  if (info.status === 'rejected') {
+    // Show only original for rejected items
+    bodySection = `
+      <div class="section">
+        <div class="section-head">Original Body</div>
+        <div class="body-card">
+          <pre>${esc(origBody||'(empty)')}</pre>
+        </div>
+      </div>`;
+  } else if (bodyChanged) {
+    bodySection = `
+      <div class="section">
+        <div class="section-head">Body <span style="color:var(--c-stripped);font-weight:normal;text-transform:none;letter-spacing:0">modified</span></div>
+        <div class="body-grid">
+          <div class="body-card">
+            <div class="body-card-head original">Original</div>
+            <pre>${esc(origBody||'(empty)')}</pre>
+          </div>
+          <div class="body-card">
+            <div class="body-card-head filtered">Filtered</div>
+            <pre>${esc(filtBody||'(empty)')}</pre>
+          </div>
+        </div>
+      </div>`;
+  } else {
+    bodySection = `
+      <div class="section">
+        <div class="section-head">Body <span class="count-tag">unchanged</span></div>
+        <div class="body-card">
+          <pre>${esc(origBody||'(empty)')}</pre>
+        </div>
+      </div>`;
+  }
+
+  /* ── comments diff ── */
+  const keptC     = comment_diff.filter(c => c.kept).length;
+  const strippedC = comment_diff.filter(c => !c.kept).length;
+
+  let commentsSection = '';
+  if (comment_diff.length > 0) {
+    commentsSection = `
+      <div class="section">
+        <div class="section-head">
+          Comments
+          <span class="count-tag kept">${keptC} kept</span>
+          ${strippedC > 0 ? `<span class="count-tag stripped">−${strippedC} stripped</span>` : ''}
+        </div>
+        ${comment_diff.map(renderCommentCard).join('')}
+      </div>`;
+  } else if (info.status !== 'rejected') {
+    commentsSection = `
+      <div class="section">
+        <div class="section-head">Comments</div>
+        <div class="no-data">No comments in original.</div>
+      </div>`;
+  }
+
+  /* ── reviews diff (PRs only) ── */
+  let reviewsSection = '';
+  if (review_diff.length > 0) {
+    const keptR     = review_diff.filter(r => r.kept).length;
+    const strippedR = review_diff.filter(r => !r.kept).length;
+    reviewsSection = `
+      <div class="section">
+        <div class="section-head">
+          Reviews
+          <span class="count-tag kept">${keptR} kept</span>
+          ${strippedR > 0 ? `<span class="count-tag stripped">−${strippedR} stripped</span>` : ''}
+        </div>
+        ${review_diff.map(renderReviewCard).join('')}
+      </div>`;
+  }
+
+  panel.innerHTML = `
+    <div class="detail-head">
+      <div class="detail-title-row">
+        <div class="detail-title">${esc(info.title||'(no title)')}</div>
+        <div class="status-pill ${info.status}">${STATUS_LABEL[info.status]}</div>
+      </div>
+      <div class="detail-meta">
+        <span>#${info.number}</span>
+        <span class="type-badge ${info.type}${isMerged?' merged':''}">${isMerged?'merged PR':info.type}</span>
+        <span>by <strong>@${esc(info.author||'')}</strong></span>
+        <span>${created}</span>
+        ${closed ? `<span>closed ${closed}</span>` : ''}
+        ${info.html_url ? `<a href="${esc(info.html_url)}" target="_blank">View on GitHub ↗</a>` : ''}
+        ${labels}
+      </div>
+    </div>
+
+    ${callout}
+    ${summaryBox}
+    ${preparedSection}
+    ${bodySection}
+    ${commentsSection}
+    ${reviewsSection}
+  `;
+}
+
+function renderCommentCard(c) {
+  const date = c.created_at ? new Date(c.created_at).toLocaleString() : '';
+  const assoc = c.author_association && c.author_association !== 'NONE'
+    ? `<span class="c-assoc">${esc(c.author_association)}</span>` : '';
+  const body = (c.body||'').trim();
+  return `<div class="comment-card ${c.kept?'kept':'stripped'}">
+    <div class="comment-head">
+      <span class="c-author">@${esc(c.author||'unknown')}</span>
+      ${assoc}
+      <span class="c-date">${date}</span>
+      <span class="verdict ${c.kept?'kept':'stripped'}">${c.kept?'Kept':'Stripped'}</span>
+    </div>
+    <div class="comment-body">${esc(body||'(empty)')}</div>
+  </div>`;
+}
+
+function renderReviewCard(r) {
+  const date  = r.submitted_at ? new Date(r.submitted_at).toLocaleString() : '';
+  const state = r.state || 'COMMENTED';
+  const body  = (r.body||'').trim();
+  return `<div class="comment-card ${r.kept?'kept':'stripped'}">
+    <div class="comment-head">
+      <span class="c-author">@${esc(r.author||'unknown')}</span>
+      <span class="review-state rs-${state}">${state.replace('_',' ')}</span>
+      <span class="c-date">${date}</span>
+      <span class="verdict ${r.kept?'kept':'stripped'}">${r.kept?'Kept':'Stripped'}</span>
+    </div>
+    ${body ? `<div class="comment-body">${esc(body)}</div>` : ''}
+  </div>`;
+}
+
+/* ── Helpers ── */
+function esc(s) {
+  return String(s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+init();
+</script>
+</body>
+</html>

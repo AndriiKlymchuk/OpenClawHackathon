@@ -1,0 +1,11 @@
+[Unit]
+Description=Run OpenClaw live triage sync on a schedule
+
+[Timer]
+OnCalendar={{ON_CALENDAR}}
+Persistent=true
+Unit={{UNIT_NAME}}.service
+
+[Install]
+WantedBy=timers.target
+
